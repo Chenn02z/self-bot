@@ -36,6 +36,17 @@ begin
   assert (select merchant from public.transactions where external_id = 'g1') = 'Mothers Work Pte. Ltd.', 'trimmed merchant';
   assert (select currency from public.transactions where merchant_raw = 'KFC' limit 1) = 'MYR', 'currency upper';
 
+  -- ingest_one currency detection from Wallet amount text
+  perform public.ingest_one(k, 'RM 70.60', 'c1', 'YouTrip');
+  perform public.ingest_one(k, 'CN¥1,234.50', 'c2', 'Revolut');
+  perform public.ingest_one(k, '¥88', 'c3', 'Revolut');
+  perform public.ingest_one(k, '12', 'c4', 'Revolut', 'rmb');
+  perform public.ingest_one(k, 'S$5.20', 'c5', 'Revolut');
+  assert (select string_agg(currency, ',' order by merchant_raw) from public.transactions where merchant_raw like 'c_')
+    = 'MYR,CNY,CNY,CNY,SGD', 'ingest_one currencies';
+  assert (select amount from public.transactions where merchant_raw = 'c2') = 1234.50, 'ingest_one amount';
+  delete from public.transactions where merchant_raw like 'c_';
+
   begin
     perform public.ingest_transactions('nope', rows);
     assert false, 'bad key accepted';
